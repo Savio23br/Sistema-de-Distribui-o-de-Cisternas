@@ -7,9 +7,18 @@ public abstract class Usuario {
     private boolean ativo;
 
     public Usuario(int id, String nome, String telefone, boolean ativo) {
+        if (id <= 0) {
+            throw new IllegalArgumentException("ID do usuário inválido.");
+        }
+        if (nome == null || nome.isBlank()) {
+            throw new IllegalArgumentException("Nome do usuário inválido.");
+        }
+        if (telefone == null || telefone.isBlank()) {
+            throw new IllegalArgumentException("Telefone do usuário inválido.");
+        }
         this.id = id;
-        this.nome = nome;
-        this.telefone = telefone;
+        this.nome = nome.trim();
+        this.telefone = telefone.trim();
         this.ativo = ativo;
     }
 
@@ -22,6 +31,9 @@ public abstract class Usuario {
     }
 
     public void setId(int id) {
+        if (id <= 0) {
+            throw new IllegalArgumentException("ID do usuário inválido.");
+        }
         this.id = id;
     }
 
@@ -30,7 +42,10 @@ public abstract class Usuario {
     }
 
     public void setNome(String nome) {
-        this.nome = nome;
+        if (nome == null || nome.isBlank()) {
+            throw new IllegalArgumentException("Nome do usuário inválido.");
+        }
+        this.nome = nome.trim();
     }
 
     public String getTelefone() {
@@ -38,7 +53,10 @@ public abstract class Usuario {
     }
 
     public void setTelefone(String telefone) {
-        this.telefone = telefone;
+        if (telefone == null || telefone.isBlank()) {
+            throw new IllegalArgumentException("Telefone do usuário inválido.");
+        }
+        this.telefone = telefone.trim();
     }
 
     public boolean isAtivo() {

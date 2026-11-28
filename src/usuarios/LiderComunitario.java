@@ -14,20 +14,29 @@ public class LiderComunitario extends Usuario {
     }
 
     public void aprovarChamado(ChamadoAbastecimento c) {
-        if (c != null) {
-            c.aprovar(this);
+        if (c == null) {
+            throw new IllegalArgumentException("Chamado inválido.");
         }
+        c.aprovar(this);
     }
 
     public void gerenciarComunidade(Comunidade comunidade) {
-        if (comunidade != null && !comunidadesGerenciadas.contains(comunidade)) {
+        if (comunidade == null) {
+            throw new IllegalArgumentException("Comunidade inválida.");
+        }
+        if (!comunidadesGerenciadas.contains(comunidade)) {
             comunidadesGerenciadas.add(comunidade);
         }
     }
 
     @Override
     public void exibirMenu() {
-        System.out.println("=== Menu do Líder Comunitário: " + getNome() + " ===");
+        System.out.println("=== MENU LIDER COMUNITARIO (" + getNome() + ") ===");
+        System.out.println("1. Aprovar chamado");
+        System.out.println("2. Priorizar chamado");
+        System.out.println("3. Cancelar chamado");
+        System.out.println("4. Simular leitura do sensor");
+        System.out.println("0. Sair");
     }
 
     @Override

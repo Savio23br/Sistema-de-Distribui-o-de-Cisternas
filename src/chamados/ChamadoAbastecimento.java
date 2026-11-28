@@ -13,50 +13,89 @@ public class ChamadoAbastecimento {
     private LiderComunitario aprovador;
     private Cisterna cisterna;
 
-    public ChamadoAbastecimento(int id, double volumeSolicitado, int prioridade, String status,Morador solicitante, Cisterna cisterna) {
+    public ChamadoAbastecimento(
+            int id,
+            double volumeSolicitado,
+            int prioridade,
+            String status,
+            Morador solicitante,
+            Cisterna cisterna
+    ) {
+        if (id <= 0 || volumeSolicitado <= 0 || prioridade < 1 || status == null || status.isBlank()) {
+            throw new IllegalArgumentException("Dados do chamado inválidos.");
+        }
         this.id = id;
         this.volumeSolicitado = volumeSolicitado;
         this.prioridade = prioridade;
-        this.status = status;
+        this.status = normalizarStatus(status);
         this.solicitante = solicitante;
         this.cisterna = cisterna;
     }
 
-    public void aprovar(LiderComunitario l) {
-        if (l != null && !"CANCELADO".equalsIgnoreCase(this.status)) {
-            this.aprovador = l;
-            this.status = "APROVADO";
-        }else{
-            throw new IllegalArgumentException("Líder comunitário inválido ou Não é possível aprovar um chamado cancelado ");
-        }
+    public ChamadoAbastecimento(int id, double volumeSolicitado, int prioridade, String status) {
+        this(id, volumeSolicitado, prioridade, status, null, null);
     }
 
-    public void priorizar(int p) {
-        if (p>=1) {
-        this.prioridade = p;        
-        }if ("CANCELADO".equalsIgnoreCase(status)) {
-            throw new IllegalArgumentException("Não é possível priorizar um chamado cancelado.");
-        }else{
-            throw new IllegalArgumentException("PRIORIDADE IVALÍDA.");
-        }    
+    public void aprovar(LiderComunitario lider) {
+        if (lider == null) {
+            throw new IllegalArgumentException("Líder comunitário inválido.");
+        }
+        if ("CANCELADO".equalsIgnoreCase(this.status)) {
+            throw new IllegalStateException("Não é possível aprovar um chamado cancelado.");
+        }
+        if ("ENTREGUE".equalsIgnoreCase(this.status)) {
+            throw new IllegalStateException("Não é possível alterar um chamado já entregue.");
+        }
+        this.aprovador = lider;
+        this.status = "APROVADO";
+    }
+
+    public void priorizar(int prioridade) {
+        if ("CANCELADO".equalsIgnoreCase(this.status) || "ENTREGUE".equalsIgnoreCase(this.status)) {
+            throw new IllegalStateException("Não é possível alterar a prioridade de um chamado cancelado ou entregue.");
+        }
+        if (prioridade < 1) {
+            throw new IllegalArgumentException("Prioridade inválida.");
+        }
+        this.prioridade = prioridade;
     }
 
     public void cancelar() {
-        if ( !"CANCELADO".equalsIgnoreCase(this.status)) {        
-            this.status = "CANCELADO";
-        }else{
-            throw new IllegalArgumentException("jÁ ESTÁ CANCELADO.");
+        if ("CANCELADO".equalsIgnoreCase(this.status)) {
+            throw new IllegalStateException("O chamado já está cancelado.");
+        }
+        if ("ENTREGUE".equalsIgnoreCase(this.status)) {
+            throw new IllegalStateException("Não é possível cancelar um chamado já entregue.");
+        }
+        this.status = "CANCELADO";
+    }
+
+    private String normalizarStatus(String novoStatus) {
+        if (novoStatus == null || novoStatus.isBlank()) {
+            throw new IllegalArgumentException("Status inválido.");
+        }
+        String formatado = novoStatus.trim().toUpperCase();
+        switch (formatado) {
+            case "ABERTO":
+            case "PENDENTE":
+            case "APROVADO":
+            case "CANCELADO":
+            case "ENTREGUE":
+                return formatado;
+            default:
+                throw new IllegalArgumentException("Status inválido: " + novoStatus);
         }
     }
+
     public int getId() {
         return id;
     }
 
     public void setId(int id) {
-        if (id > 0) {
-           this.id = id;
+        if (id <= 0) {
+            throw new IllegalArgumentException("ID inválido.");
         }
-        throw new IllegalArgumentException("ID inválido.");
+        this.id = id;
     }
 
     public double getVolumeSolicitado() {
@@ -64,11 +103,10 @@ public class ChamadoAbastecimento {
     }
 
     public void setVolumeSolicitado(double volumeSolicitado) {
-        if (volumeSolicitado>0) {
-            this.volumeSolicitado = volumeSolicitado;
-        }else{
+        if (volumeSolicitado <= 0) {
             throw new IllegalArgumentException("O volume deve ser maior que zero.");
         }
+        this.volumeSolicitado = volumeSolicitado;
     }
 
     public int getPrioridade() {
@@ -84,11 +122,14 @@ public class ChamadoAbastecimento {
     }
 
     public void setStatus(String status) {
-        if ("CANCELADO".equalsIgnoreCase(status)||"APROVADO".equalsIgnoreCase(status)) {
-            this.status = status;        
-        }else{
-            throw new IllegalArgumentException("Estatus inválido.");
+        String proximoStatus = normalizarStatus(status);
+        if ("CANCELADO".equalsIgnoreCase(this.status) && !"CANCELADO".equals(proximoStatus)) {
+            throw new IllegalStateException("Chamado cancelado não pode mudar de status.");
         }
+        if ("ENTREGUE".equalsIgnoreCase(this.status) && !"ENTREGUE".equals(proximoStatus)) {
+            throw new IllegalStateException("Chamado entregue não pode mudar de status.");
+        }
+        this.status = proximoStatus;
     }
 
     public Morador getSolicitante() {
@@ -98,13 +139,16 @@ public class ChamadoAbastecimento {
     public void setSolicitante(Morador solicitante) {
         if (solicitante == null) {
             throw new IllegalArgumentException("Solicitante inválido.");
-        }else{
-            this.solicitante = solicitante;
         }
+        this.solicitante = solicitante;
     }
 
     public LiderComunitario getAprovador() {
         return aprovador;
+    }
+
+    public void setAprovador(LiderComunitario aprovador) {
+        this.aprovador = aprovador;
     }
 
     public Cisterna getCisterna() {
@@ -112,10 +156,9 @@ public class ChamadoAbastecimento {
     }
 
     public void setCisterna(Cisterna cisterna) {
-        if (solicitante == null) {
-            throw new IllegalArgumentException("Solicitante inválido.");
-        }else{
-            this.cisterna = cisterna;
+        if (cisterna == null) {
+            throw new IllegalArgumentException("Cisterna inválida.");
         }
+        this.cisterna = cisterna;
     }
 }

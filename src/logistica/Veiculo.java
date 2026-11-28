@@ -5,7 +5,13 @@ public class Veiculo {
     private double capacidadeLitros;
 
     public Veiculo(String placa, double capacidadeLitros) {
-        this.placa = placa;
+        if (placa == null || placa.isBlank()) {
+            throw new IllegalArgumentException("Placa do veículo inválida.");
+        }
+        if (capacidadeLitros <= 0) {
+            throw new IllegalArgumentException("Capacidade do veículo deve ser maior que zero.");
+        }
+        this.placa = placa.trim().toUpperCase();
         this.capacidadeLitros = capacidadeLitros;
     }
 
@@ -18,7 +24,10 @@ public class Veiculo {
     }
 
     public void setPlaca(String placa) {
-        this.placa = placa;
+        if (placa == null || placa.isBlank()) {
+            throw new IllegalArgumentException("Placa do veículo inválida.");
+        }
+        this.placa = placa.trim().toUpperCase();
     }
 
     public double getCapacidadeLitros() {
@@ -26,6 +35,9 @@ public class Veiculo {
     }
 
     public void setCapacidadeLitros(double capacidadeLitros) {
+        if (capacidadeLitros <= 0) {
+            throw new IllegalArgumentException("Capacidade do veículo deve ser maior que zero.");
+        }
         this.capacidadeLitros = capacidadeLitros;
     }
 }

@@ -9,10 +9,19 @@ public class Alerta {
     private LocalDateTime dataHora;
 
     public Alerta(int id, String mensagem, String nivelCriticidade, LocalDateTime dataHora) {
+        if (id <= 0) {
+            throw new IllegalArgumentException("ID do alerta inválido.");
+        }
+        if (mensagem == null || mensagem.isBlank()) {
+            throw new IllegalArgumentException("Mensagem do alerta inválida.");
+        }
+        if (nivelCriticidade == null || nivelCriticidade.isBlank()) {
+            throw new IllegalArgumentException("Nível de criticidade inválido.");
+        }
         this.id = id;
-        this.mensagem = mensagem;
-        this.nivelCriticidade = nivelCriticidade;
-        this.dataHora = dataHora;
+        this.mensagem = mensagem.trim();
+        this.nivelCriticidade = nivelCriticidade.trim().toUpperCase();
+        this.dataHora = (dataHora != null) ? dataHora : LocalDateTime.now();
     }
 
     public void exibirNotificacao() {
@@ -24,6 +33,9 @@ public class Alerta {
     }
 
     public void setId(int id) {
+        if (id <= 0) {
+            throw new IllegalArgumentException("ID do alerta inválido.");
+        }
         this.id = id;
     }
 
@@ -32,7 +44,10 @@ public class Alerta {
     }
 
     public void setMensagem(String mensagem) {
-        this.mensagem = mensagem;
+        if (mensagem == null || mensagem.isBlank()) {
+            throw new IllegalArgumentException("Mensagem do alerta inválida.");
+        }
+        this.mensagem = mensagem.trim();
     }
 
     public String getNivelCriticidade() {
@@ -40,7 +55,10 @@ public class Alerta {
     }
 
     public void setNivelCriticidade(String nivelCriticidade) {
-        this.nivelCriticidade = nivelCriticidade;
+        if (nivelCriticidade == null || nivelCriticidade.isBlank()) {
+            throw new IllegalArgumentException("Nível de criticidade inválido.");
+        }
+        this.nivelCriticidade = nivelCriticidade.trim().toUpperCase();
     }
 
     public LocalDateTime getDataHora() {
@@ -48,6 +66,6 @@ public class Alerta {
     }
 
     public void setDataHora(LocalDateTime dataHora) {
-        this.dataHora = dataHora;
+        this.dataHora = (dataHora != null) ? dataHora : LocalDateTime.now();
     }
 }

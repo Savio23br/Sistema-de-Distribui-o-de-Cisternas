@@ -15,27 +15,48 @@ public class Cisterna {
     private List<Alerta> alertas;
 
     public Cisterna(int id, double capacidadeLitros, double nivelAtualLitros, String status) {
+        if (id <= 0) {
+            throw new IllegalArgumentException("ID da cisterna inválido.");
+        }
+        if (capacidadeLitros <= 0) {
+            throw new IllegalArgumentException("Capacidade da cisterna deve ser maior que zero.");
+        }
+        if (nivelAtualLitros < 0 || nivelAtualLitros > capacidadeLitros) {
+            throw new IllegalArgumentException("Nível inicial inválido para a capacidade informada.");
+        }
+        if (status == null || status.isBlank()) {
+            throw new IllegalArgumentException("Status da cisterna inválido.");
+        }
         this.id = id;
         this.capacidadeLitros = capacidadeLitros;
         this.nivelAtualLitros = nivelAtualLitros;
-        this.status = status;
+        this.status = status.trim().toUpperCase();
         this.alertas = new ArrayList<>();
     }
 
     public Alerta atualizarNivel(double v) {
+        if (v < 0) {
+            throw new IllegalArgumentException("O nível da cisterna não pode ser negativo.");
+        }
+
+        String statusAnterior = this.status;
         this.nivelAtualLitros = Math.max(0.0, Math.min(v, this.capacidadeLitros));
         double percentual = (capacidadeLitros > 0) ? (nivelAtualLitros / capacidadeLitros) * 100.0 : 0.0;
 
         if (percentual <= 15.0) {
             this.status = "CRITICO";
-            Alerta alerta = new Alerta(
-                this.alertas.size() + 1,
-                "Nível crítico na cisterna #" + this.id + ": " + nivelAtualLitros + "L",
-                "ALTO",
-                LocalDateTime.now()
-            );
-            this.alertas.add(alerta);
-            return alerta;
+            boolean jaEstavaCritico = "CRITICO".equalsIgnoreCase(statusAnterior) && !this.alertas.isEmpty();
+            if (!jaEstavaCritico) {
+                Alerta alerta = new Alerta(
+                    this.alertas.size() + 1,
+                    "Nível crítico na cisterna #" + this.id + ": " + nivelAtualLitros + "L",
+                    "ALTO",
+                    LocalDateTime.now()
+                );
+                this.alertas.add(alerta);
+                return alerta;
+            }
+            return null;
         } else if (percentual <= 30.0) {
             this.status = "BAIXO";
         } else {
@@ -57,6 +78,9 @@ public class Cisterna {
     }
 
     public void setId(int id) {
+        if (id <= 0) {
+            throw new IllegalArgumentException("ID da cisterna inválido.");
+        }
         this.id = id;
     }
 
@@ -65,7 +89,13 @@ public class Cisterna {
     }
 
     public void setCapacidadeLitros(double capacidadeLitros) {
+        if (capacidadeLitros <= 0) {
+            throw new IllegalArgumentException("Capacidade da cisterna deve ser maior que zero.");
+        }
         this.capacidadeLitros = capacidadeLitros;
+        if (this.nivelAtualLitros > this.capacidadeLitros) {
+            this.nivelAtualLitros = this.capacidadeLitros;
+        }
     }
 
     public double getNivelAtualLitros() {
@@ -73,6 +103,9 @@ public class Cisterna {
     }
 
     public void setNivelAtualLitros(double nivelAtualLitros) {
+        if (nivelAtualLitros < 0 || nivelAtualLitros > this.capacidadeLitros) {
+            throw new IllegalArgumentException("Nível inválido para a capacidade da cisterna.");
+        }
         this.nivelAtualLitros = nivelAtualLitros;
     }
 
@@ -81,7 +114,10 @@ public class Cisterna {
     }
 
     public void setStatus(String status) {
-        this.status = status;
+        if (status == null || status.isBlank()) {
+            throw new IllegalArgumentException("Status da cisterna inválido.");
+        }
+        this.status = status.trim().toUpperCase();
     }
 
     public SensorIoT getSensor() {
