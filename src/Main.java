@@ -100,7 +100,7 @@ public class Main {
 
             cadastrado = authService.cadastrar(login, senha, perfil, nome, telefone, extraInfo);
             if (!cadastrado) {
-                System.out.println("Nao foi possivel cadastrar. Login ja pode existir.");
+                System.out.println("Nao foi possivel cadastrar. Login ja pode existir ou dados estao invalidos.");
             } else {
                 System.out.println("Cadastro realizado com sucesso. Agora faca login.");
             }
@@ -113,10 +113,14 @@ public class Main {
         if (usuario instanceof Morador) {
             comunidade.adicionarMorador((Morador) usuario);
         }
-        SensorIoT sensor = new SensorIoT(1, "Ultrassonico-v1", true);
-        sensor.setCisternaAlvo(cisterna);
+
+        SensorIoT sensor = new SensorIoT(1, "Ultrassonico-v1", true, cisterna);
         Rota rota = new Rota(1, "ATIVA");
-        Veiculo veiculo = null;
+        Veiculo veiculo = carregarUltimoVeiculoDb();
+        if (veiculo != null) {
+            rota.setVeiculo(veiculo);
+        }
+        carregarChamadosNaRota(rota, cisterna);
 
         int opcao = -1;
         while (opcao != 0) {
@@ -129,71 +133,95 @@ public class Main {
                 opcao = -1;
             }
 
-            if (usuario instanceof Morador) {
-                Morador morador = (Morador) usuario;
-                if (opcao == 1) {
-                    System.out.println("Nivel atual: " + morador.consultarNivel(cisterna) + " litros");
-                } else if (opcao == 2) {
-                    System.out.println("Autonomia estimada: " + cisterna.calcularAutonomia() + " dias");
-                } else if (opcao == 3) {
-                    criarChamado(scanner, rota, usuario, cisterna);
+            try {
+                if (usuario instanceof Morador) {
+                    Morador morador = (Morador) usuario;
+                    if (opcao == 1) {
+                        System.out.println("Nivel atual: " + morador.consultarNivel(cisterna) + " litros");
+                    } else if (opcao == 2) {
+                        System.out.println("Autonomia estimada: " + cisterna.calcularAutonomia() + " dias");
+                    } else if (opcao == 3) {
+                        criarChamado(scanner, rota, usuario, cisterna);
+                    } else if (opcao != 0) {
+                        System.out.println("Opcao invalida.");
+                    }
+                } else if (usuario instanceof LiderComunitario) {
+                    LiderComunitario lider = (LiderComunitario) usuario;
+                    if (opcao == 1) {
+                        ChamadoAbastecimento c = selecionarChamado(scanner, rota);
+                        if (c != null) {
+                            lider.aprovarChamado(c);
+                            atualizarChamadoDb(c, lider.getNome());
+                            System.out.println("Chamado #" + c.getId() + " aprovado.");
+                        }
+                    } else if (opcao == 2) {
+                        ChamadoAbastecimento c = selecionarChamado(scanner, rota);
+                        if (c != null) {
+                            System.out.print("Nova prioridade (inteiro): ");
+                            int p = Integer.parseInt(scanner.nextLine().trim());
+                            c.priorizar(p);
+                            atualizarChamadoDb(c, null);
+                            System.out.println("Prioridade do chamado #" + c.getId() + " atualizada para " + c.getPrioridade() + ".");
+                        }
+                    } else if (opcao == 3) {
+                        ChamadoAbastecimento c = selecionarChamado(scanner, rota);
+                        if (c != null) {
+                            c.cancelar();
+                            atualizarChamadoDb(c, null);
+                            System.out.println("Chamado #" + c.getId() + " cancelado.");
+                        }
+                    } else if (opcao == 4) {
+                        System.out.print("Simular leitura do sensor (litros): ");
+                        double leitura = Double.parseDouble(scanner.nextLine().trim());
+                        sensor.simularLeitura(leitura);
+                        atualizarCisternaDb(cisterna);
+                        if ("CRITICO".equals(cisterna.getStatus()) || "BAIXO".equals(cisterna.getStatus())) {
+                            Alerta alerta = new Alerta(
+                                Math.max(1, cisterna.getAlertas().size() + 1),
+                                "Cisterna #" + cisterna.getId() + " em status " + cisterna.getStatus(),
+                                cisterna.getStatus(),
+                                LocalDateTime.now()
+                            );
+                            salvarAlertaDb(alerta);
+                        }
+                        System.out.println("Leitura aplicada. Nivel atual: " + cisterna.getNivelAtualLitros() + "L | Status: " + cisterna.getStatus());
+                    } else if (opcao != 0) {
+                        System.out.println("Opcao invalida.");
+                    }
+                } else if (usuario instanceof MotoristaCarroPipa) {
+                    MotoristaCarroPipa motorista = (MotoristaCarroPipa) usuario;
+                    if (opcao == 1) {
+                        criarChamado(scanner, rota, usuario, cisterna);
+                    } else if (opcao == 2) {
+                        rota.ordenarPorPrioridade();
+                        System.out.println("Rota ordenada por prioridade.");
+                    } else if (opcao == 3) {
+                        ChamadoAbastecimento c = selecionarChamado(scanner, rota);
+                        if (c != null) {
+                            rota.confirmarEntrega(c);
+                            atualizarChamadoDb(c, motorista.getNome());
+                            atualizarCisternaDb(cisterna);
+                            System.out.println("Entrega confirmada para o chamado #" + c.getId() + ". Nivel da cisterna: " + cisterna.getNivelAtualLitros() + "L.");
+                        }
+                    } else if (opcao == 4) {
+                        System.out.print("Placa do veiculo: ");
+                        String placa = scanner.nextLine().trim();
+                        System.out.print("Capacidade em litros: ");
+                        double cap = Double.parseDouble(scanner.nextLine().trim());
+                        veiculo = new Veiculo(placa, cap);
+                        rota.setVeiculo(veiculo);
+                        salvarVeiculoDb(veiculo);
+                        System.out.print("Volume a verificar: ");
+                        double vol = Double.parseDouble(scanner.nextLine().trim());
+                        System.out.println("Capacidade suficiente: " + veiculo.verificarCapacidade(vol));
+                    } else if (opcao != 0) {
+                        System.out.println("Opcao invalida.");
+                    }
                 }
-            } else if (usuario instanceof LiderComunitario) {
-                LiderComunitario lider = (LiderComunitario) usuario;
-                if (opcao == 1) {
-                    ChamadoAbastecimento c = selecionarChamado(scanner, rota);
-                    if (c != null) {
-                        lider.aprovarChamado(c);
-                        atualizarChamadoDb(c, lider.getNome());
-                    }
-                } else if (opcao == 2) {
-                    ChamadoAbastecimento c = selecionarChamado(scanner, rota);
-                    if (c != null) {
-                        System.out.print("Nova prioridade (inteiro): ");
-                        int p = Integer.parseInt(scanner.nextLine().trim());
-                        c.priorizar(p);
-                        atualizarChamadoDb(c, null);
-                    }
-                } else if (opcao == 3) {
-                    ChamadoAbastecimento c = selecionarChamado(scanner, rota);
-                    if (c != null) {
-                        c.cancelar();
-                        atualizarChamadoDb(c, null);
-                    }
-                } else if (opcao == 4) {
-                    System.out.print("Simular leitura do sensor (litros): ");
-                    double leitura = Double.parseDouble(scanner.nextLine().trim());
-                    sensor.simularLeitura(leitura);
-                    atualizarCisternaDb(cisterna);
-                    if ("CRITICO".equals(cisterna.getStatus()) || "BAIXO".equals(cisterna.getStatus())) {
-                        Alerta alerta = new Alerta(0, "Cisterna #" + cisterna.getId() + " em status " + cisterna.getStatus(), cisterna.getStatus(), LocalDateTime.now());
-                        salvarAlertaDb(alerta);
-                    }
-                }
-            } else if (usuario instanceof MotoristaCarroPipa) {
-                MotoristaCarroPipa motorista = (MotoristaCarroPipa) usuario;
-                if (opcao == 1) {
-                    criarChamado(scanner, rota, usuario, cisterna);
-                } else if (opcao == 2) {
-                    rota.ordenarPorPrioridade();
-                    System.out.println("Rota ordenada por prioridade.");
-                } else if (opcao == 3) {
-                    ChamadoAbastecimento c = selecionarChamado(scanner, rota);
-                    if (c != null) {
-                        rota.confirmarEntrega(c);
-                        atualizarChamadoDb(c, motorista.getNome());
-                    }
-                } else if (opcao == 4) {
-                    System.out.print("Placa do veiculo: ");
-                    String placa = scanner.nextLine().trim();
-                    System.out.print("Capacidade em litros: ");
-                    double cap = Double.parseDouble(scanner.nextLine().trim());
-                    veiculo = new Veiculo(placa, cap);
-                    salvarVeiculoDb(veiculo);
-                    System.out.print("Volume a verificar: ");
-                    double vol = Double.parseDouble(scanner.nextLine().trim());
-                    System.out.println("Capacidade suficiente: " + veiculo.verificarCapacidade(vol));
-                }
+            } catch (NumberFormatException e) {
+                System.out.println("Valor numerico invalido.");
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                System.out.println("Operacao bloqueada: " + e.getMessage());
             }
         }
     }
@@ -207,6 +235,7 @@ public class Main {
                 return new Comunidade(rs.getInt("id"), rs.getString("nome"), rs.getString("municipio"));
             }
         } catch (SQLException e) {
+            System.err.println("Erro ao consultar comunidade: " + e.getMessage());
         }
 
         System.out.print("Nome da comunidade: ");
@@ -225,6 +254,7 @@ public class Main {
                 return new Comunidade(id, nome, municipio);
             }
         } catch (SQLException e) {
+            System.err.println("Erro ao inserir comunidade: " + e.getMessage());
             return new Comunidade(1, nome, municipio);
         }
     }
@@ -235,11 +265,17 @@ public class Main {
              PreparedStatement pstmt = conn.prepareStatement(sqlSelect);
              ResultSet rs = pstmt.executeQuery()) {
             if (rs.next()) {
-                Cisterna c = new Cisterna(rs.getInt("id"), rs.getDouble("capacidade_litros"), rs.getDouble("nivel_atual_litros"), rs.getString("status"));
+                Cisterna c = new Cisterna(
+                    rs.getInt("id"),
+                    rs.getDouble("capacidade_litros"),
+                    rs.getDouble("nivel_atual_litros"),
+                    rs.getString("status")
+                );
                 comunidade.adicionarCisterna(c);
                 return c;
             }
         } catch (SQLException e) {
+            System.err.println("Erro ao consultar cisterna: " + e.getMessage());
         }
 
         System.out.print("Capacidade da cisterna (litros): ");
@@ -263,9 +299,46 @@ public class Main {
                 return c;
             }
         } catch (SQLException e) {
+            System.err.println("Erro ao inserir cisterna: " + e.getMessage());
             Cisterna c = new Cisterna(1, cap, nivel, status);
             comunidade.adicionarCisterna(c);
             return c;
+        }
+    }
+
+    private static Veiculo carregarUltimoVeiculoDb() {
+        String sql = "SELECT placa, capacidade_litros FROM veiculos ORDER BY id DESC LIMIT 1";
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql);
+             ResultSet rs = pstmt.executeQuery()) {
+            if (rs.next()) {
+                return new Veiculo(rs.getString("placa"), rs.getDouble("capacidade_litros"));
+            }
+        } catch (SQLException e) {
+            System.err.println("Erro ao carregar veiculo: " + e.getMessage());
+        }
+        return null;
+    }
+
+    private static void carregarChamadosNaRota(Rota rota, Cisterna cisterna) {
+        String sql = "SELECT id, volume_solicitado, prioridade, status FROM chamados ORDER BY id ASC";
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql);
+             ResultSet rs = pstmt.executeQuery()) {
+            while (rs.next()) {
+                int id = rs.getInt("id");
+                double vol = rs.getDouble("volume_solicitado");
+                int prio = rs.getInt("prioridade");
+                String status = rs.getString("status");
+                ChamadoAbastecimento c = new ChamadoAbastecimento(id, vol, prio, status, null, cisterna);
+                if (!"CANCELADO".equalsIgnoreCase(status) && !"ENTREGUE".equalsIgnoreCase(status)) {
+                    rota.adicionarChamado(c);
+                } else {
+                    rota.getChamados().add(c);
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Erro ao carregar chamados: " + e.getMessage());
         }
     }
 
@@ -278,6 +351,7 @@ public class Main {
             pstmt.setInt(3, c.getId());
             pstmt.executeUpdate();
         } catch (SQLException e) {
+            System.err.println("Erro ao atualizar cisterna: " + e.getMessage());
         }
     }
 
@@ -300,8 +374,10 @@ public class Main {
                 Morador solicitante = usuario instanceof Morador ? (Morador) usuario : null;
                 ChamadoAbastecimento chamado = new ChamadoAbastecimento(id, vol, prio, status, solicitante, cisterna);
                 rota.adicionarChamado(chamado);
+                System.out.println("Chamado #" + id + " criado com sucesso (status: " + status + ").");
             }
         } catch (SQLException e) {
+            System.err.println("Erro ao salvar chamado: " + e.getMessage());
         }
     }
 
@@ -320,6 +396,7 @@ public class Main {
                 return c;
             }
         }
+        System.out.println("Chamado nao encontrado.");
         return null;
     }
 
@@ -333,6 +410,7 @@ public class Main {
             pstmt.setInt(4, c.getId());
             pstmt.executeUpdate();
         } catch (SQLException e) {
+            System.err.println("Erro ao atualizar chamado: " + e.getMessage());
         }
     }
 
@@ -344,6 +422,7 @@ public class Main {
             pstmt.setDouble(2, v.getCapacidadeLitros());
             pstmt.executeUpdate();
         } catch (SQLException e) {
+            System.err.println("Erro ao salvar veiculo: " + e.getMessage());
         }
     }
 
@@ -356,6 +435,7 @@ public class Main {
             pstmt.setString(3, a.getDataHora().toString());
             pstmt.executeUpdate();
         } catch (SQLException e) {
+            System.err.println("Erro ao salvar alerta: " + e.getMessage());
         }
     }
 }
